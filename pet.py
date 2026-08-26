@@ -238,8 +238,13 @@ class Pet:
         that cannot be neglected is a pet that cannot be cared for either —
         there is no game left.
 
-        Returns the number of ticks applied, so the window can say what it
-        found rather than silently presenting a starving animal.
+        Returns the number of ticks ACTUALLY APPLIED, which is not the same as
+        the number of ticks that elapsed. A pet starves after about twenty-five
+        ticks, so a twelve-hour absence applies twenty-five and skips 43,175 —
+        and the first version returned the elapsed count, so the window greeted
+        you with "43200 moments passed" about a pet that died in the first
+        twenty-five seconds of them. The number the player wants is the number
+        of things that happened to their pet.
         """
         agora = time.time() if now is None else now
         elapsed = agora - self.last_seen
@@ -251,10 +256,11 @@ class Pet:
             return 0
 
         elapsed = min(elapsed, MAX_AWAY_SECONDS)
-        ticks = int(elapsed // TICK_SECONDS)
+        aplicados = 0
 
-        for _ in range(ticks):
+        for _ in range(int(elapsed // TICK_SECONDS)):
             if not self.alive:
                 break
             self.tick()
-        return ticks
+            aplicados += 1
+        return aplicados

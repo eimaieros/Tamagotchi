@@ -261,6 +261,22 @@ def test_a_long_absence_is_capped():
     assert ticks <= MAX_AWAY_SECONDS
 
 
+def test_it_reports_what_happened_not_what_elapsed():
+    """The count is ticks APPLIED, not ticks elapsed.
+
+    A pet starves after about twenty-five ticks, so a twelve-hour absence
+    applies twenty-five and skips 43,175. The first version returned the
+    elapsed count and the window greeted you with "43200 moments passed" about
+    a pet that died in the first twenty-five seconds of them.
+    """
+    p = Pet(name="x", animal_type="y", food=50)
+    p.last_seen = 0.0
+    aplicados = p.catch_up(now=MAX_AWAY_SECONDS)
+    assert p.alive is False
+    assert aplicados < 100, f"devia parar na morte, aplicou {aplicados}"
+    assert aplicados == 25, "50 de comida a 2 por tick"
+
+
 def test_a_clock_that_went_backwards_does_not_punish_anyone():
     # A timezone change, an NTP correction, or a hand-edited file. None of
     # those are the player's fault.
