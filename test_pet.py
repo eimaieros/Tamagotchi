@@ -9,7 +9,7 @@ been checked by clicking before.
 
 import pytest
 
-from pet import MAX, WARNING, Pet
+from pet import MAX, WARNING, Pet, MAX_AWAY_SECONDS
 
 
 @pytest.fixture
@@ -150,3 +150,140 @@ def test_two_pets_do_not_share_a_vocabulary():
     a, b = Pet("A", "dog"), Pet("B", "cat")
     a.teach("so-do-a")
     assert "so-do-a" not in b.vocab
+
+
+# ── surviving the window ─────────────────────────────────────────────────────
+
+def test_a_pet_survives_a_round_trip(tmp_path):
+    """The point of the whole feature: it is still there next time."""
+    p = Pet(name="Bolota", animal_type="cat")
+    p.teach("olá")
+    p.food = 71
+    p.excitement = 33
+    ficheiro = tmp_path / "pet.json"
+    p.save(ficheiro)
+
+    voltou = Pet.load(ficheiro)
+    assert voltou is not None
+    assert voltou.name == "Bolota"
+    assert voltou.animal_type == "cat"
+    assert voltou.food == 71
+    assert voltou.excitement == 33
+    assert "olá" in voltou.vocab
+
+
+def test_no_save_file_is_not_an_error(tmp_path):
+    # A first launch and a deleted save look identical, and both mean "ask for
+    # a new pet", not "crash".
+    assert Pet.load(tmp_path / "nao-existe.json") is None
+
+
+def test_a_corrupt_save_sends_you_to_the_naming_screen(tmp_path):
+    ficheiro = tmp_path / "pet.json"
+    ficheiro.write_text("{ this is not json", encoding="utf-8")
+    assert Pet.load(ficheiro) is None
+
+
+def test_a_save_that_is_not_an_object_is_refused(tmp_path):
+    ficheiro = tmp_path / "pet.json"
+    ficheiro.write_text('["a", "list"]', encoding="utf-8")
+    assert Pet.load(ficheiro) is None
+
+
+def test_a_hand_edited_save_cannot_make_an_impossible_pet():
+    """Every field is clamped rather than believed.
+
+    A save file is just a file: hand-editable, half-written by a machine that
+    lost power, or left by an older version with a different shape. A Pet built
+    from nonsense fails somewhere far away from the nonsense that caused it.
+    """
+    p = Pet.from_dict({
+        "name": "",
+        "animal_type": None,
+        "food": 999,
+        "excitement": -50,
+        "vocab": ["", "   ", "real"],
+        "last_seen": "ontem",
+    })
+    assert p.name == "Nameless"
+    assert p.animal_type == "creature"
+    assert p.food == MAX
+    assert p.excitement == 0
+    assert p.vocab == ["real"], "the empty-string bug has a second door"
+    assert isinstance(p.last_seen, float)
+
+
+def test_an_empty_vocab_falls_back_to_the_greetings():
+    # talk() picks at random from vocab. An empty list is an IndexError the
+    # first time someone presses Talk.
+    p = Pet.from_dict({"name": "x", "animal_type": "y", "vocab": []})
+    assert p.vocab
+
+
+def test_saving_is_atomic(tmp_path):
+    """Write-then-rename, so a crash mid-save cannot destroy a good file."""
+    ficheiro = tmp_path / "pet.json"
+    Pet(name="A", animal_type="dog").save(ficheiro)
+    assert ficheiro.exists()
+    assert not (tmp_path / "pet.json.tmp").exists(), "temp file left behind"
+
+    # Overwriting keeps exactly one file.
+    Pet(name="B", animal_type="cat").save(ficheiro)
+    assert [f.name for f in tmp_path.iterdir()] == ["pet.json"]
+    assert Pet.load(ficheiro).name == "B"
+
+
+# ── the time you were away ───────────────────────────────────────────────────
+
+def test_being_away_costs_something():
+    """Restoring the numbers untouched would remove the only stake in the game.
+
+    A pet that cannot be neglected cannot be cared for either.
+    """
+    p = Pet(name="x", animal_type="y", food=60, excitement=60)
+    p.last_seen = 0.0
+    ticks = p.catch_up(now=10.0)
+    assert ticks == 10
+    assert p.food == 40, "2 per tick"
+    assert p.excitement == 50
+
+
+def test_a_long_absence_is_capped():
+    """A weekend away should be survivable.
+
+    Without a ceiling, closing the window on Friday and opening it on Monday
+    is not a game, it is a bereavement — the pet is dead before the first frame
+    and there was never anything anyone could have done.
+    """
+    p = Pet(name="x", animal_type="y")
+    p.last_seen = 0.0
+    ticks = p.catch_up(now=MAX_AWAY_SECONDS * 10)
+    assert ticks <= MAX_AWAY_SECONDS
+
+
+def test_a_clock_that_went_backwards_does_not_punish_anyone():
+    # A timezone change, an NTP correction, or a hand-edited file. None of
+    # those are the player's fault.
+    p = Pet(name="x", animal_type="y", food=50)
+    p.last_seen = 1000.0
+    assert p.catch_up(now=500.0) == 0
+    assert p.food == 50
+
+
+def test_catching_up_stops_at_death_rather_than_looping():
+    p = Pet(name="x", animal_type="y", food=4)
+    p.last_seen = 0.0
+    p.catch_up(now=10_000.0)
+    assert p.alive is False
+    assert p.food == 0
+
+
+def test_a_dead_pet_stays_dead_across_a_save(tmp_path):
+    # Without saving on death, a pet that starved while you watched would be
+    # alive again next launch — which quietly removes the consequence.
+    p = Pet(name="x", animal_type="y", food=2)
+    p.tick()
+    assert p.alive is False
+    ficheiro = tmp_path / "pet.json"
+    p.save(ficheiro)
+    assert Pet.load(ficheiro).alive is False

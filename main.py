@@ -24,6 +24,10 @@ from pet import MAX, Pet
 # else is.
 EGG = Path(__file__).with_name("egg.png")
 
+# Next to the script, for the same reason as the egg. A save file that lands in
+# whatever directory you happened to launch from is a save file you lose.
+SAVE = Path(__file__).with_name("pet.json")
+
 # One tick per second. The number is here rather than buried in the call
 # because it is the single knob that decides whether the game is tense or dull.
 TICK_MS = 1000
@@ -81,11 +85,29 @@ def ask_for_pet() -> tuple[str, str] | None:
 
 
 def main() -> None:
-    escolha = ask_for_pet()
-    if escolha is None:
-        return
-    nome, tipo = escolha
-    pet = Pet(name=nome, animal_type=tipo)
+    """Resume the pet if there is one, otherwise ask for a new one.
+
+    THE FEATURE THIS ADDS, AND WHY IT IS NOT DECORATION.
+
+    Closing the window used to delete the pet. That sounds like a missing
+    convenience and is actually the whole toy: a Tamagotchi is a thing that
+    keeps existing while you are not looking, and neglect is the only stake it
+    has. If the state dies with the process then leaving is free, and a game
+    where leaving is free is a menu with a picture on it.
+    """
+    pet = Pet.load(SAVE)
+
+    ausente = 0
+    if pet is not None:
+        ausente = pet.catch_up()
+
+    if pet is None:
+        escolha = ask_for_pet()
+        if escolha is None:
+            return
+        nome, tipo = escolha
+        pet = Pet(name=nome, animal_type=tipo)
+        pet.save(SAVE)
 
     window = tk.Tk()
     window.title(f"{pet.name} the {pet.animal_type}")
@@ -162,8 +184,25 @@ def main() -> None:
         refresh()
         if pet.alive:
             window.after(TICK_MS, tick)
+        # Save on death too: without this, a pet that starved while you watched
+        # would be alive again next launch, which quietly removes the only
+        # consequence in the game.
+        pet.save(SAVE)
 
-    ttk.Button(window, text="Quit", command=window.destroy).pack(pady=(3, 12))
+    def sair() -> None:
+        pet.save(SAVE)
+        window.destroy()
+
+    ttk.Button(window, text="Quit", command=sair).pack(pady=(3, 12))
+    # The X button is not the Quit button, and most people use it.
+    window.protocol("WM_DELETE_WINDOW", sair)
+
+    # Say what happened while nobody was looking, rather than presenting a
+    # starving animal with no explanation.
+    if ausente:
+        diz(f"You were away. {ausente} moment{'s' if ausente != 1 else ''} passed.")
+        if not pet.alive:
+            diz(f"{pet.name} did not make it.")
 
     refresh()
     window.after(TICK_MS, tick)

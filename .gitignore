@@ -3,3 +3,6 @@ __pycache__/
 .pytest_cache/
 .venv/
 venv/
+
+# The save file. Yours, not the repository's.
+pet.json

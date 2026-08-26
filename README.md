@@ -6,7 +6,7 @@ words. Neglect it and it dies.
 [![CI](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml/badge.svg)](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![19 tests](https://img.shields.io/badge/tests-19-brightgreen)
+![31 tests](https://img.shields.io/badge/tests-31-brightgreen)
 
 ```bash
 python main.py
@@ -67,11 +67,32 @@ at random. Duplicates piled up the same way and skewed what it said.
 Leaving a field blank on the naming screen made **Create pet** silently do
 nothing. It looked broken. It now says *"Both fields, please."*
 
+### Closing the window deleted the pet
+
+This one is not a bug so much as a missing half. A Tamagotchi is a thing that
+keeps existing while you are not looking, and neglect is the only stake it has.
+If the state dies with the process then leaving is free — and a game where
+leaving is free is a menu with a picture on it.
+
+It saves to `pet.json` next to the script, on every tick and on the way out,
+write-then-rename so a crash mid-save cannot destroy a good file. On launch it
+resumes, and applies the time you were away at the same rate as the clock while
+the window is open.
+
+That absence is capped at twelve hours. Without a ceiling, closing the window on
+Friday and opening it on Monday is not a game, it is a bereavement: the pet is
+dead before the first frame and there was never anything anyone could have done.
+
+The save file is read with the assumption that it is hostile — hand-edited,
+half-written by a machine that lost power, or left behind by an older version.
+Every field is clamped or replaced rather than believed, because a `Pet` built
+from nonsense fails somewhere far away from the nonsense that caused it.
+
 ### Everything was in one file
 
 The rules were tangled into the button handlers, which meant the only way to
 exercise them was to click. Pulling `Pet` into `pet.py` did not change a single
-rule and made all nineteen tests below possible.
+rule and made all thirty-one tests below possible.
 
 ---
 
@@ -79,7 +100,7 @@ rule and made all nineteen tests below possible.
 
 ```bash
 pip install pytest
-pytest -q          # 19 tests, no Tkinter needed
+pytest -q          # 31 tests, no Tkinter needed
 ```
 
 Each one corresponds to something that was broken or unproven. The one I like
@@ -100,15 +121,15 @@ you which of the two you wrote.
 ## Files
 
 ```
-pet.py        the rules — food, excitement, vocabulary, the clock, death
+pet.py        the rules — food, excitement, vocabulary, the clock, death, saving
 main.py       the Tkinter window, and nothing else
-test_pet.py   19 tests
+test_pet.py   31 tests
 egg.png       the egg on the naming screen
+pet.json      the save file, written next to the script (gitignored)
 ```
 
 ## What it still is not
 
-- No saving. Close the window and the pet is gone.
 - No sprite and no animation — the egg appears once, on the naming screen.
 - The balance is not tuned. One tick a second with those numbers gives a pet
   that needs feeding every couple of minutes, which is attentive rather than

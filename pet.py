@@ -9,11 +9,26 @@ account.
 
 from __future__ import annotations
 
+import json
 import random
+import time
 from dataclasses import dataclass, field
+from pathlib import Path
 
 MAX = 100
 WARNING = 20
+
+# One tick a second while the window is open, and the same rate applied to the
+# time you were away. Kept here rather than in main.py because saving and
+# loading needs it too, and two copies of a constant is one copy too many.
+TICK_SECONDS = 1.0
+
+# How much unattended time actually counts. Without a cap, closing the window
+# on Friday and opening it on Monday is not a game, it is a bereavement — the
+# pet is dead before the first frame and there was never anything to do about
+# it. Twelve hours is long enough that a day away has real consequences and
+# short enough that they are survivable.
+MAX_AWAY_SECONDS = 12 * 60 * 60
 
 GREETINGS = ("Hello!", "I'm happy!", "Let's play!")
 
@@ -27,6 +42,11 @@ class Pet:
     excitement: int = 50
     alive: bool = True
     vocab: list[str] = field(default_factory=lambda: list(GREETINGS))
+
+    # Wall-clock seconds, set whenever the pet is saved. Not monotonic on
+    # purpose: monotonic clocks reset when the machine reboots, and the thing
+    # being measured here is how long the *player* was gone.
+    last_seen: float = field(default_factory=time.time)
 
     # ── the things you can do to it ──────────────────────────────────────────
 
@@ -119,3 +139,122 @@ class Pet:
         if self.food < WARNING or self.excitement < WARNING:
             return "Unhappy"
         return "Happy"
+
+
+    # ── surviving the window ─────────────────────────────────────────────────
+
+    def to_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "animal_type": self.animal_type,
+            "food": self.food,
+            "excitement": self.excitement,
+            "alive": self.alive,
+            "vocab": list(self.vocab),
+            "last_seen": self.last_seen,
+        }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "Pet":
+        """Rebuild from a save file, distrusting every field in it.
+
+        A save file is just a file. It can be hand-edited, half-written by a
+        machine that lost power mid-save, or left behind by an older version
+        with a different shape. Every value is clamped or replaced rather than
+        believed, because a Pet built from nonsense fails somewhere far away
+        from the nonsense that caused it.
+        """
+        def inteiro(key: str, default: int) -> int:
+            valor = data.get(key, default)
+            if not isinstance(valor, (int, float)) or isinstance(valor, bool):
+                return default
+            return max(0, min(MAX, int(valor)))
+
+        nome = data.get("name")
+        if not isinstance(nome, str) or not nome.strip():
+            nome = "Nameless"
+
+        tipo = data.get("animal_type")
+        if not isinstance(tipo, str) or not tipo.strip():
+            tipo = "creature"
+
+        vocab = data.get("vocab")
+        if not isinstance(vocab, list):
+            vocab = list(GREETINGS)
+        else:
+            # An empty string in here is the original bug, and a save file is a
+            # second door into it.
+            vocab = [w for w in vocab if isinstance(w, str) and w.strip()]
+            if not vocab:
+                vocab = list(GREETINGS)
+
+        visto = data.get("last_seen")
+        if not isinstance(visto, (int, float)) or isinstance(visto, bool):
+            visto = time.time()
+
+        return cls(
+            name=nome.strip(),
+            animal_type=tipo.strip(),
+            food=inteiro("food", 50),
+            excitement=inteiro("excitement", 50),
+            alive=bool(data.get("alive", True)),
+            vocab=vocab,
+            last_seen=float(visto),
+        )
+
+    def save(self, path: Path) -> None:
+        """Write the save file, atomically.
+
+        Write-then-rename, because writing in place means a crash halfway
+        through leaves a truncated JSON file where a valid one used to be — and
+        the next launch cannot read it. The rename is the only step that has to
+        be atomic, and on every platform this program runs on, it is.
+        """
+        self.last_seen = time.time()
+        temp = path.with_suffix(path.suffix + ".tmp")
+        temp.write_text(json.dumps(self.to_dict(), indent=2), encoding="utf-8")
+        temp.replace(path)
+
+    @classmethod
+    def load(cls, path: Path) -> "Pet | None":
+        """Read the save file, or None if there is not a usable one.
+
+        Returns None rather than raising: a corrupt save should send you to the
+        naming screen, not to a stack trace.
+        """
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return None
+        if not isinstance(data, dict):
+            return None
+        return cls.from_dict(data)
+
+    def catch_up(self, now: float | None = None) -> int:
+        """Apply the time that passed while nobody was looking.
+
+        This is the half of persistence that matters. Restoring the numbers
+        exactly as they were would mean a week away costs nothing, and a pet
+        that cannot be neglected is a pet that cannot be cared for either —
+        there is no game left.
+
+        Returns the number of ticks applied, so the window can say what it
+        found rather than silently presenting a starving animal.
+        """
+        agora = time.time() if now is None else now
+        elapsed = agora - self.last_seen
+        self.last_seen = agora
+
+        # Negative means the clock moved backwards — a timezone change, an NTP
+        # correction, a hand-edited file. Not a reason to punish anyone.
+        if elapsed <= 0:
+            return 0
+
+        elapsed = min(elapsed, MAX_AWAY_SECONDS)
+        ticks = int(elapsed // TICK_SECONDS)
+
+        for _ in range(ticks):
+            if not self.alive:
+                break
+            self.tick()
+        return ticks
