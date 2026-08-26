@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push: { branches: [main] }
+  pull_request: { branches: [main] }
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      # Three points across the supported range rather than every version.
+      # 3.10 is the floor the code actually needs (`X | None` in annotations)
+      # and it goes end-of-life in October 2026 — when it does, it comes out
+      # of this list rather than getting pinned around.
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install pytest
+
+      # pet.py holds every rule and imports nothing from tkinter, which is the
+      # whole reason the tests can run headless. If someone ever moves a rule
+      # back into main.py, this job starts failing on a missing display and
+      # that is the correct signal.
+      - run: pytest -q
+
+      # A syntax error in the window code would not fail the tests above,
+      # because no test imports it. This does — without opening a window.
+      - run: python -m compileall -q main.py

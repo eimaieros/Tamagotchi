@@ -3,6 +3,7 @@
 A Tamagotchi in Python and Tkinter. Name it, feed it, play with it, teach it
 words. Neglect it and it dies.
 
+[![CI](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml/badge.svg)](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![19 tests](https://img.shields.io/badge/tests-19-brightgreen)
