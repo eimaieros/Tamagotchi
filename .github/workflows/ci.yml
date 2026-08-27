@@ -28,6 +28,12 @@ jobs:
       # that is the correct signal.
       - run: pytest -q
 
+      # O README diz quantos testes ha, em quatro sitios. Nenhum deles estava a
+      # ser re-medido, e os quatro ficaram para tras quando a suite cresceu.
+      # Um numero em prosa e uma medicao sem instrumento; este e o instrumento.
+      - name: O README ainda diz o numero certo de testes
+        run: python3 tools/contagem.py
+
       # A syntax error in the window code would not fail the tests above,
       # because no test imports it. This does — without opening a window.
       - run: python -m compileall -q main.py

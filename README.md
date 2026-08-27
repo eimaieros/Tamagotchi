@@ -6,7 +6,7 @@ words. Neglect it and it dies.
 [![CI](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml/badge.svg)](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![31 tests](https://img.shields.io/badge/tests-31-brightgreen)
+![32 tests](https://img.shields.io/badge/tests-32-brightgreen)
 
 ```bash
 python main.py
@@ -100,7 +100,7 @@ rule and made all thirty-one tests below possible.
 
 ```bash
 pip install pytest
-pytest -q          # 31 tests, no Tkinter needed
+pytest -q          # 32 tests, no Tkinter needed
 ```
 
 Each one corresponds to something that was broken or unproven. The one I like
@@ -123,7 +123,7 @@ you which of the two you wrote.
 ```
 pet.py        the rules — food, excitement, vocabulary, the clock, death, saving
 main.py       the Tkinter window, and nothing else
-test_pet.py   31 tests
+test_pet.py   32 tests
 egg.png       the egg on the naming screen
 pet.json      the save file, written next to the script (gitignored)
 ```
