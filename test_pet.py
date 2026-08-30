@@ -7,6 +7,8 @@ handlers they are ordinary functions, and every one of these could only have
 been checked by clicking before.
 """
 
+import math
+
 import pytest
 
 from pet import MAX, WARNING, Pet, MAX_AWAY_SECONDS
@@ -218,6 +220,25 @@ def test_an_empty_vocab_falls_back_to_the_greetings():
     # first time someone presses Talk.
     p = Pet.from_dict({"name": "x", "animal_type": "y", "vocab": []})
     assert p.vocab
+
+
+def test_non_finite_save_numbers_fall_back_to_safe_values():
+    p = Pet.from_dict({
+        "name": "x",
+        "animal_type": "y",
+        "food": float("nan"),
+        "excitement": float("inf"),
+        "last_seen": float("nan"),
+    })
+    assert p.food == 50
+    assert p.excitement == 50
+    assert math.isfinite(p.last_seen)
+
+
+def test_text_false_in_a_save_is_not_treated_as_boolean_false():
+    # bool("false") is True. A hand-edited string must not silently change
+    # the pet's life/death state in either direction.
+    assert Pet.from_dict({"name": "x", "animal_type": "y", "alive": "false"}).alive is True
 
 
 def test_saving_is_atomic(tmp_path):

@@ -10,6 +10,7 @@ account.
 from __future__ import annotations
 
 import json
+import math
 import random
 import time
 from dataclasses import dataclass, field
@@ -166,7 +167,11 @@ class Pet:
         """
         def inteiro(key: str, default: int) -> int:
             valor = data.get(key, default)
-            if not isinstance(valor, (int, float)) or isinstance(valor, bool):
+            if (
+                not isinstance(valor, (int, float))
+                or isinstance(valor, bool)
+                or not math.isfinite(valor)
+            ):
                 return default
             return max(0, min(MAX, int(valor)))
 
@@ -189,15 +194,23 @@ class Pet:
                 vocab = list(GREETINGS)
 
         visto = data.get("last_seen")
-        if not isinstance(visto, (int, float)) or isinstance(visto, bool):
+        if (
+            not isinstance(visto, (int, float))
+            or isinstance(visto, bool)
+            or not math.isfinite(visto)
+        ):
             visto = time.time()
+
+        vivo = data.get("alive", True)
+        if not isinstance(vivo, bool):
+            vivo = True
 
         return cls(
             name=nome.strip(),
             animal_type=tipo.strip(),
             food=inteiro("food", 50),
             excitement=inteiro("excitement", 50),
-            alive=bool(data.get("alive", True)),
+            alive=vivo,
             vocab=vocab,
             last_seen=float(visto),
         )
