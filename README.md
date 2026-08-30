@@ -6,7 +6,7 @@ words. Neglect it and it dies.
 [![CI](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml/badge.svg)](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![34 tests](https://img.shields.io/badge/tests-34-brightgreen)
+![35 tests](https://img.shields.io/badge/tests-35-brightgreen)
 
 ```bash
 python main.py
@@ -53,8 +53,8 @@ is broken.
 
 Food and excitement only ever moved when you pressed a button. A pet left alone
 was a pet perfectly preserved — so it was a menu, not a Tamagotchi. The entire
-idea of the toy is that neglect costs something. There is a tick now, once a
-second.
+idea of the toy is that neglect costs something. There is a tick every thirty
+seconds; the same clock is used while the application is closed.
 
 ### Teaching an empty string worked
 
@@ -100,7 +100,7 @@ rule and made all thirty-four tests below possible.
 
 ```bash
 pip install pytest
-pytest -q          # 34 tests, no Tkinter needed
+pytest -q          # 35 tests, no Tkinter needed
 ```
 
 Each one corresponds to something that was broken or unproven. The one I like
@@ -123,7 +123,7 @@ you which of the two you wrote.
 ```
 pet.py        the rules — food, excitement, vocabulary, the clock, death, saving
 main.py       the Tkinter window, and nothing else
-test_pet.py   34 tests
+test_pet.py   35 tests
 egg.png       the egg on the naming screen
 pet.json      the save file, written next to the script (gitignored)
 ```
@@ -131,9 +131,9 @@ pet.json      the save file, written next to the script (gitignored)
 ## What it still is not
 
 - No sprite and no animation — the egg appears once, on the naming screen.
-- The balance is not tuned. One tick a second with those numbers gives a pet
-  that needs feeding every couple of minutes, which is attentive rather than
-  fun. Tuning it properly wants play-testing, not arithmetic.
+- The first balance was not playable: a new pet starved in 25 seconds. A tick
+  now represents 30 seconds, giving about 12.5 minutes from half-full to empty.
+  Further tuning should still come from play-testing rather than guesswork.
 
 ## Licence
 

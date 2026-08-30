@@ -11,7 +11,7 @@ import math
 
 import pytest
 
-from pet import MAX, WARNING, Pet, MAX_AWAY_SECONDS
+from pet import MAX, WARNING, Pet, MAX_AWAY_SECONDS, TICK_SECONDS
 
 
 @pytest.fixture
@@ -222,6 +222,13 @@ def test_an_empty_vocab_falls_back_to_the_greetings():
     assert p.vocab
 
 
+def test_loaded_vocabulary_is_trimmed_and_deduplicated():
+    p = Pet.from_dict({
+        "name": "x", "animal_type": "y", "vocab": [" olá ", "olá", "  "]
+    })
+    assert p.vocab == ["olá"]
+
+
 def test_non_finite_save_numbers_fall_back_to_safe_values():
     p = Pet.from_dict({
         "name": "x",
@@ -263,7 +270,7 @@ def test_being_away_costs_something():
     """
     p = Pet(name="x", animal_type="y", food=60, excitement=60)
     p.last_seen = 0.0
-    ticks = p.catch_up(now=10.0)
+    ticks = p.catch_up(now=10 * TICK_SECONDS)
     assert ticks == 10
     assert p.food == 40, "2 per tick"
     assert p.excitement == 50
@@ -279,16 +286,16 @@ def test_a_long_absence_is_capped():
     p = Pet(name="x", animal_type="y")
     p.last_seen = 0.0
     ticks = p.catch_up(now=MAX_AWAY_SECONDS * 10)
-    assert ticks <= MAX_AWAY_SECONDS
+    assert ticks <= MAX_AWAY_SECONDS // TICK_SECONDS
 
 
 def test_it_reports_what_happened_not_what_elapsed():
     """The count is ticks APPLIED, not ticks elapsed.
 
     A pet starves after about twenty-five ticks, so a twelve-hour absence
-    applies twenty-five and skips 43,175. The first version returned the
-    elapsed count and the window greeted you with "43200 moments passed" about
-    a pet that died in the first twenty-five seconds of them.
+    applies twenty-five and skips the rest. The first version returned the
+    elapsed count and the window greeted you with an enormous number about a
+    pet that died twelve and a half minutes into the absence.
     """
     p = Pet(name="x", animal_type="y", food=50)
     p.last_seen = 0.0

@@ -12,7 +12,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import ttk
 
-from pet import MAX, Pet
+from pet import MAX, TICK_SECONDS, Pet
 
 # Next to this file, not next to wherever you launched it from.
 #
@@ -28,9 +28,7 @@ EGG = Path(__file__).with_name("egg.png")
 # whatever directory you happened to launch from is a save file you lose.
 SAVE = Path(__file__).with_name("pet.json")
 
-# One tick per second. The number is here rather than buried in the call
-# because it is the single knob that decides whether the game is tense or dull.
-TICK_MS = 1000
+TICK_MS = int(TICK_SECONDS * 1000)
 
 
 def ask_for_pet() -> tuple[str, str] | None:

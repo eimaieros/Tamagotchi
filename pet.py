@@ -19,10 +19,11 @@ from pathlib import Path
 MAX = 100
 WARNING = 20
 
-# One tick a second while the window is open, and the same rate applied to the
-# time you were away. Kept here rather than in main.py because saving and
-# loading needs it too, and two copies of a constant is one copy too many.
-TICK_SECONDS = 1.0
+# One state change every thirty seconds while the window is open, with the same
+# rate applied to time away. At the original one-second rate a new pet starved
+# in 25 seconds; this keeps the stakes without turning the toy into an alarm.
+# It lives here because persistence and the window must share one clock.
+TICK_SECONDS = 30.0
 
 # How much unattended time actually counts. Without a cap, closing the window
 # on Friday and opening it on Monday is not a game, it is a bereavement — the
@@ -189,7 +190,9 @@ class Pet:
         else:
             # An empty string in here is the original bug, and a save file is a
             # second door into it.
-            vocab = [w for w in vocab if isinstance(w, str) and w.strip()]
+            vocab = list(dict.fromkeys(
+                w.strip() for w in vocab if isinstance(w, str) and w.strip()
+            ))
             if not vocab:
                 vocab = list(GREETINGS)
 
@@ -253,10 +256,10 @@ class Pet:
 
         Returns the number of ticks ACTUALLY APPLIED, which is not the same as
         the number of ticks that elapsed. A pet starves after about twenty-five
-        ticks, so a twelve-hour absence applies twenty-five and skips 43,175 —
+        ticks, so a twelve-hour absence applies twenty-five and skips the rest —
         and the first version returned the elapsed count, so the window greeted
         you with "43200 moments passed" about a pet that died in the first
-        twenty-five seconds of them. The number the player wants is the number
+        twelve and a half minutes into them. The number the player wants is the number
         of things that happened to their pet.
         """
         agora = time.time() if now is None else now
