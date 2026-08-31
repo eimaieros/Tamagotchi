@@ -92,7 +92,7 @@ from nonsense fails somewhere far away from the nonsense that caused it.
 
 The rules were tangled into the button handlers, which meant the only way to
 exercise them was to click. Pulling `Pet` into `pet.py` did not change a single
-rule and made all thirty-four tests below possible.
+rule and made all thirty-five tests below possible.
 
 ---
 
