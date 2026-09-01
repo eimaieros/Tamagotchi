@@ -25,12 +25,13 @@ WARNING = 20
 # It lives here because persistence and the window must share one clock.
 TICK_SECONDS = 30.0
 
-# How much unattended time actually counts. Without a cap, closing the window
-# on Friday and opening it on Monday is not a game, it is a bereavement — the
-# pet is dead before the first frame and there was never anything to do about
-# it. Twelve hours is long enough that a day away has real consequences and
-# short enough that they are survivable.
-MAX_AWAY_SECONDS = 12 * 60 * 60
+# How much unattended decay actually counts. Twenty moments take a new pet from
+# 50 food to 10: the absence has a visible, urgent consequence, but the player
+# still gets one chance to recover. The previous twelve-hour cap sounded kind
+# and was not — at this decay rate the pet died after only 25 moments, so every
+# sufficiently long absence had exactly the same dead-on-arrival result.
+MAX_AWAY_TICKS = 20
+MAX_AWAY_SECONDS = MAX_AWAY_TICKS * TICK_SECONDS
 
 GREETINGS = ("Hello!", "I'm happy!", "Let's play!")
 
@@ -255,12 +256,12 @@ class Pet:
         there is no game left.
 
         Returns the number of ticks ACTUALLY APPLIED, which is not the same as
-        the number of ticks that elapsed. A pet starves after about twenty-five
-        ticks, so a twelve-hour absence applies twenty-five and skips the rest —
-        and the first version returned the elapsed count, so the window greeted
-        you with "43200 moments passed" about a pet that died in the first
-        twelve and a half minutes into them. The number the player wants is the number
-        of things that happened to their pet.
+        the number of ticks that elapsed. Offline decay is capped at twenty
+        moments: enough to make a long absence urgent, but not enough to kill a
+        healthy new pet before the player can respond. The first version
+        returned the elapsed count, so the window could report thousands of
+        moments when only a handful of state changes had happened. The number
+        the player wants is the number of things that happened to their pet.
         """
         agora = time.time() if now is None else now
         elapsed = agora - self.last_seen
@@ -280,3 +281,36 @@ class Pet:
             self.tick()
             aplicados += 1
         return aplicados
+
+
+def archive_save(path: Path) -> Path | None:
+    """Move the current pet to one recoverable backup before starting over.
+
+    A reset that unlinks the only save turns one mistaken confirmation into
+    irreversible data loss. Keep one previous pet beside the live save instead.
+    ``Path.replace`` is deliberate: the backup always means "the pet before
+    this one", not an unbounded pile of personal state files.
+    """
+    if not path.exists():
+        return None
+    backup = previous_save_path(path)
+    path.replace(backup)
+    return backup
+
+
+def previous_save_path(path: Path) -> Path:
+    """The one well-known backup path shared by the model and the UI."""
+    return path.with_name(f"{path.stem}.previous{path.suffix}")
+
+
+def restore_save(path: Path) -> bool:
+    """Restore a valid previous pet into the live slot.
+
+    Validate before replacing anything. A corrupt backup must not overwrite a
+    usable or merely hand-repairable live file just because the button exists.
+    """
+    backup = previous_save_path(path)
+    if Pet.load(backup) is None:
+        return False
+    backup.replace(path)
+    return True

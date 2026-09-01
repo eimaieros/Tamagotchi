@@ -6,7 +6,7 @@ words. Neglect it and it dies.
 [![CI](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml/badge.svg)](https://github.com/eimaieros/Tamagotchi/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
-![35 tests](https://img.shields.io/badge/tests-35-brightgreen)
+![40 tests](https://img.shields.io/badge/tests-40-brightgreen)
 
 ```bash
 python main.py
@@ -74,14 +74,15 @@ keeps existing while you are not looking, and neglect is the only stake it has.
 If the state dies with the process then leaving is free — and a game where
 leaving is free is a menu with a picture on it.
 
-It saves to `pet.json` next to the script, on every tick and on the way out,
+It saves to `pet.json` next to the script, after every interaction, on every tick and on the way out,
 write-then-rename so a crash mid-save cannot destroy a good file. On launch it
 resumes, and applies the time you were away at the same rate as the clock while
 the window is open.
 
-That absence is capped at twelve hours. Without a ceiling, closing the window on
-Friday and opening it on Monday is not a game, it is a bereavement: the pet is
-dead before the first frame and there was never anything anyone could have done.
+Offline decay is capped at twenty simulated moments. A long absence therefore
+takes a healthy new pet from 50 food to an urgent but recoverable 10 instead of
+killing it before the first frame. The absence still matters, but reopening on
+Monday is a decision rather than a bereavement.
 
 The save file is read with the assumption that it is hostile — hand-edited,
 half-written by a machine that lost power, or left behind by an older version.
@@ -92,7 +93,17 @@ from nonsense fails somewhere far away from the nonsense that caused it.
 
 The rules were tangled into the button handlers, which meant the only way to
 exercise them was to click. Pulling `Pet` into `pet.py` did not change a single
-rule and made all thirty-five tests below possible.
+rule and made all forty tests below possible.
+
+### A dead pet was a dead end
+
+Once a saved pet died, the only route back to the naming screen was knowing to
+delete `pet.json` by hand. **New pet…** now confirms the choice, archives the
+latest state as `pet.previous.json`, and returns to creation without growing the
+Python call stack. The naming screen exposes **Restore _name_** whenever that
+backup is valid; a corrupt backup is never allowed to replace the live file.
+The bars also carry their numeric values in text, so their length is not the
+only way to read food and excitement.
 
 ---
 
@@ -100,7 +111,7 @@ rule and made all thirty-five tests below possible.
 
 ```bash
 pip install pytest
-pytest -q          # 35 tests, no Tkinter needed
+pytest -q          # 40 tests, no Tkinter needed
 ```
 
 Each one corresponds to something that was broken or unproven. The one I like
@@ -123,17 +134,20 @@ you which of the two you wrote.
 ```
 pet.py        the rules — food, excitement, vocabulary, the clock, death, saving
 main.py       the Tkinter window, and nothing else
-test_pet.py   35 tests
+test_pet.py   40 tests
 egg.png       the egg on the naming screen
 pet.json      the save file, written next to the script (gitignored)
+pet.previous.json  the one recoverable backup made by New pet… (gitignored)
 ```
 
 ## What it still is not
 
 - No sprite and no animation — the egg appears once, on the naming screen.
-- The first balance was not playable: a new pet starved in 25 seconds. A tick
-  now represents 30 seconds, giving about 12.5 minutes from half-full to empty.
-  Further tuning should still come from play-testing rather than guesswork.
+- The first balance was not playable: a new pet starved in 25 seconds. A live
+  tick now represents 30 seconds, giving about 12.5 minutes from half-full to
+  empty; offline catch-up stops after twenty ticks so a healthy pet survives a
+  long absence. Further tuning should still come from play-testing rather than
+  guesswork.
 
 ## Licence
 

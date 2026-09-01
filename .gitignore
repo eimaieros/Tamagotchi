@@ -6,3 +6,4 @@ venv/
 
 # The save file. Yours, not the repository's.
 pet.json
+pet.previous.json

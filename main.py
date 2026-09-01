@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import tkinter as tk
 from pathlib import Path
-from tkinter import ttk
+from tkinter import messagebox, ttk
+from typing import Literal
 
-from pet import MAX, TICK_SECONDS, Pet
+from pet import MAX, TICK_SECONDS, Pet, archive_save, previous_save_path, restore_save
 
 # Next to this file, not next to wherever you launched it from.
 #
@@ -31,7 +32,7 @@ SAVE = Path(__file__).with_name("pet.json")
 TICK_MS = int(TICK_SECONDS * 1000)
 
 
-def ask_for_pet() -> tuple[str, str] | None:
+def ask_for_pet() -> tuple[str, str] | Literal["restore"] | None:
     """The naming screen. Returns None if the window is closed."""
     root = tk.Tk()
     root.withdraw()
@@ -74,15 +75,37 @@ def ask_for_pet() -> tuple[str, str] | None:
     botao.grid(row=4, column=0, columnspan=2, pady=10)
     win.bind("<Return>", lambda _e: submit())   # enter should work in a form
 
+    previous = Pet.load(previous_save_path(SAVE))
+    if previous is not None:
+        def restore() -> None:
+            try:
+                restored = restore_save(SAVE)
+            except OSError as exc:
+                aviso.config(text=f"Could not restore: {exc}")
+                return
+            if not restored:
+                aviso.config(text="The previous save is no longer readable.")
+                return
+            escolhido["restore"] = "yes"
+            win.destroy()
+
+        ttk.Button(
+            win,
+            text=f"Restore {previous.name}",
+            command=restore,
+        ).grid(row=5, column=0, columnspan=2, pady=(0, 10))
+
     win.wait_window()
     root.destroy()
 
     if not escolhido:
         return None
+    if escolhido.get("restore"):
+        return "restore"
     return escolhido["name"], escolhido["type"]
 
 
-def main() -> None:
+def run_once() -> bool:
     """Resume the pet if there is one, otherwise ask for a new one.
 
     THE FEATURE THIS ADDS, AND WHY IT IS NOT DECORATION.
@@ -102,10 +125,16 @@ def main() -> None:
     if pet is None:
         escolha = ask_for_pet()
         if escolha is None:
-            return
-        nome, tipo = escolha
-        pet = Pet(name=nome, animal_type=tipo)
-        pet.save(SAVE)
+            return False
+        if escolha == "restore":
+            pet = Pet.load(SAVE)
+            if pet is None:  # file changed between validation and load
+                return True
+            ausente = pet.catch_up()
+        else:
+            nome, tipo = escolha
+            pet = Pet(name=nome, animal_type=tipo)
+            pet.save(SAVE)
 
     window = tk.Tk()
     window.title(f"{pet.name} the {pet.animal_type}")
@@ -121,13 +150,16 @@ def main() -> None:
     # read without counting, which is what you want from something that changes
     # while you are looking at it.
     barras: dict[str, ttk.Progressbar] = {}
+    bar_labels: dict[str, ttk.Label] = {}
     for chave, rotulo in (("food", "Food"), ("excitement", "Excitement")):
         linha = ttk.Frame(window)
         linha.pack(fill="x", padx=14, pady=2)
-        ttk.Label(linha, text=rotulo, width=11).pack(side="left")
+        label = ttk.Label(linha, text=rotulo, width=18)
+        label.pack(side="left")
         barra = ttk.Progressbar(linha, maximum=MAX, length=180)
         barra.pack(side="left")
         barras[chave] = barra
+        bar_labels[chave] = label
 
     speech = tk.Text(window, height=6, width=38, wrap=tk.WORD, state="disabled")
     speech.pack(padx=14, pady=10)
@@ -144,21 +176,35 @@ def main() -> None:
         mood_label.config(text=f"Mood: {pet.mood()}")
         barras["food"]["value"] = pet.food
         barras["excitement"]["value"] = pet.excitement
+        # The bars are quick to scan, but never make colour/length the only
+        # way to know the state. Native text is readable by assistive tools.
+        bar_labels["food"].config(text=f"Food: {pet.food} / {MAX}")
+        bar_labels["excitement"].config(text=f"Excitement: {pet.excitement} / {MAX}")
         if not pet.alive:
             for b in botoes:
                 b.config(state=tk.DISABLED)
             teach_entry.config(state=tk.DISABLED)
 
+    def guardar() -> bool:
+        try:
+            pet.save(SAVE)
+            return True
+        except OSError as exc:
+            diz(f"Could not save: {exc}")
+            return False
+
     def acao(fn):
         def handler() -> None:
             diz(fn())
             refresh()
+            guardar()
         return handler
 
     def teach() -> None:
         diz(pet.teach(teach_entry.get()))
         teach_entry.delete(0, tk.END)
         refresh()
+        guardar()
 
     feed_b = ttk.Button(window, text="Feed", command=acao(pet.feed))
     feed_b.pack(pady=3)
@@ -176,6 +222,7 @@ def main() -> None:
     teach_entry.bind("<Return>", lambda _e: teach())
 
     botoes = [feed_b, talk_b, play_b, teach_b]
+    restart_requested = False
 
     def tick() -> None:
         diz(pet.tick())
@@ -185,12 +232,36 @@ def main() -> None:
         # Save on death too: without this, a pet that starved while you watched
         # would be alive again next launch, which quietly removes the only
         # consequence in the game.
-        pet.save(SAVE)
+        guardar()
 
     def sair() -> None:
-        pet.save(SAVE)
+        if not guardar() and not messagebox.askyesno(
+            "Quit without saving?",
+            "The latest state could not be saved. Quit anyway?",
+            parent=window,
+        ):
+            return
         window.destroy()
 
+    def novo() -> None:
+        nonlocal restart_requested
+        if not messagebox.askyesno(
+            "Start a new pet?",
+            f"{pet.name} will be kept as pet.previous.json.",
+            parent=window,
+        ):
+            return
+        try:
+            # Save the exact latest state before moving it out of the live slot.
+            pet.save(SAVE)
+            archive_save(SAVE)
+        except OSError as exc:
+            messagebox.showerror("Could not start over", str(exc), parent=window)
+            return
+        restart_requested = True
+        window.destroy()
+
+    ttk.Button(window, text="New pet…", command=novo).pack(pady=3)
     ttk.Button(window, text="Quit", command=sair).pack(pady=(3, 12))
     # The X button is not the Quit button, and most people use it.
     window.protocol("WM_DELETE_WINDOW", sair)
@@ -205,6 +276,13 @@ def main() -> None:
     refresh()
     window.after(TICK_MS, tick)
     window.mainloop()
+    return restart_requested
+
+
+def main() -> None:
+    """Run as many pet lifetimes as the player asks for, without recursion."""
+    while run_once():
+        pass
 
 
 if __name__ == "__main__":

@@ -11,7 +11,10 @@ import math
 
 import pytest
 
-from pet import MAX, WARNING, Pet, MAX_AWAY_SECONDS, TICK_SECONDS
+from pet import (
+    MAX, WARNING, Pet, MAX_AWAY_SECONDS, MAX_AWAY_TICKS, TICK_SECONDS,
+    archive_save, restore_save,
+)
 
 
 @pytest.fixture
@@ -286,23 +289,23 @@ def test_a_long_absence_is_capped():
     p = Pet(name="x", animal_type="y")
     p.last_seen = 0.0
     ticks = p.catch_up(now=MAX_AWAY_SECONDS * 10)
-    assert ticks <= MAX_AWAY_SECONDS // TICK_SECONDS
+    assert ticks == MAX_AWAY_TICKS
+    assert p.alive is True
+    assert p.food == 10, "long absence is urgent, not a dead-on-arrival screen"
 
 
-def test_it_reports_what_happened_not_what_elapsed():
+def test_it_reports_the_capped_consequence_not_the_elapsed_weekend():
     """The count is ticks APPLIED, not ticks elapsed.
 
-    A pet starves after about twenty-five ticks, so a twelve-hour absence
-    applies twenty-five and skips the rest. The first version returned the
-    elapsed count and the window greeted you with an enormous number about a
-    pet that died twelve and a half minutes into the absence.
+    The first version returned elapsed ticks and could greet the player with an
+    enormous count. The current cap reports the twenty state changes that were
+    actually applied, which is the recoverable consequence the UI displays.
     """
     p = Pet(name="x", animal_type="y", food=50)
     p.last_seen = 0.0
     aplicados = p.catch_up(now=MAX_AWAY_SECONDS)
-    assert p.alive is False
-    assert aplicados < 100, f"devia parar na morte, aplicou {aplicados}"
-    assert aplicados == 25, "50 de comida a 2 por tick"
+    assert p.alive is True
+    assert aplicados == MAX_AWAY_TICKS
 
 
 def test_a_clock_that_went_backwards_does_not_punish_anyone():
@@ -331,3 +334,51 @@ def test_a_dead_pet_stays_dead_across_a_save(tmp_path):
     ficheiro = tmp_path / "pet.json"
     p.save(ficheiro)
     assert Pet.load(ficheiro).alive is False
+
+
+# ── starting over without destroying the previous pet ──────────────────────
+
+def test_archiving_no_save_is_a_no_op(tmp_path):
+    assert archive_save(tmp_path / "pet.json") is None
+
+
+def test_starting_over_keeps_the_previous_pet_recoverable(tmp_path):
+    live = tmp_path / "pet.json"
+    Pet(name="First", animal_type="cat").save(live)
+
+    backup = archive_save(live)
+
+    assert backup == tmp_path / "pet.previous.json"
+    assert not live.exists()
+    assert Pet.load(backup).name == "First"
+
+
+def test_the_backup_means_the_immediately_previous_pet(tmp_path):
+    live = tmp_path / "pet.json"
+    Pet(name="First", animal_type="cat").save(live)
+    archive_save(live)
+    Pet(name="Second", animal_type="dog").save(live)
+
+    backup = archive_save(live)
+
+    assert Pet.load(backup).name == "Second"
+
+
+def test_a_valid_previous_pet_can_be_restored(tmp_path):
+    live = tmp_path / "pet.json"
+    Pet(name="First", animal_type="cat").save(live)
+    archive_save(live)
+
+    assert restore_save(live) is True
+    assert Pet.load(live).name == "First"
+    assert not (tmp_path / "pet.previous.json").exists()
+
+
+def test_a_corrupt_backup_never_overwrites_the_live_slot(tmp_path):
+    live = tmp_path / "pet.json"
+    live.write_text('{"recoverable": true}', encoding="utf-8")
+    backup = tmp_path / "pet.previous.json"
+    backup.write_text("not json", encoding="utf-8")
+
+    assert restore_save(live) is False
+    assert live.read_text(encoding="utf-8") == '{"recoverable": true}'
