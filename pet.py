@@ -158,7 +158,7 @@ class Pet:
         }
 
     @classmethod
-    def from_dict(cls, data: dict) -> "Pet":
+    def from_dict(cls, data: dict) -> Pet:
         """Rebuild from a save file, distrusting every field in it.
 
         A save file is just a file. It can be hand-edited, half-written by a
@@ -233,7 +233,7 @@ class Pet:
         temp.replace(path)
 
     @classmethod
-    def load(cls, path: Path) -> "Pet | None":
+    def load(cls, path: Path) -> Pet | None:
         """Read the save file, or None if there is not a usable one.
 
         Returns None rather than raising: a corrupt save should send you to the
