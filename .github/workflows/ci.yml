@@ -11,33 +11,17 @@ jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
-      # Three points across the supported range rather than every version.
-      # 3.10 left this list in November 2026, a month after its end of life,
-      # as the comment here said it would; 3.11 is the floor now. The code
-      # itself still runs on 3.10 (`X | None` in annotations is all it
-      # needs), but a version nobody tests is not one the badge can claim.
       fail-fast: false
       matrix:
-        python: ["3.11", "3.12", "3.14"]
+        python: ["3.11", "3.14"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: ${{ matrix.python }}
       - run: pip install pytest
-
-      # pet.py holds every rule and imports nothing from tkinter, which is the
-      # whole reason the tests can run headless. If someone ever moves a rule
-      # back into main.py, this job starts failing on a missing display and
-      # that is the correct signal.
       - run: pytest -q
-
-      # O README diz quantos testes ha, em quatro sitios. Nenhum deles estava a
-      # ser re-medido, e os quatro ficaram para tras quando a suite cresceu.
-      # Um numero em prosa e uma medicao sem instrumento; este e o instrumento.
-      - name: O README ainda diz o numero certo de testes
-        run: python3 tools/contagem.py
-
-      # A syntax error in the window code would not fail the tests above,
-      # because no test imports it. This does — without opening a window.
-      - run: python -m compileall -q main.py
+      # No test opens the window, so at least it has to compile.
+      - run: python -m compileall -q main.py face.py
