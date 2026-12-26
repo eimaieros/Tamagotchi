@@ -116,8 +116,9 @@ def run_once() -> bool:
     window.title(f"{pet.name} the {pet.animal_type}")
     ttk.Style().theme_use("clam")
 
-    ttk.Label(window, text=f"{pet.name} — {pet.animal_type}",
-              font=("TkDefaultFont", 12, "bold")).pack(pady=(10, 4))
+    # On more lines if it has to, or a long name makes a window wider than the screen.
+    ttk.Label(window, text=f"{pet.name} — {pet.animal_type}", wraplength=330, justify="center",
+              font=("TkDefaultFont", 12, "bold")).pack(padx=14, pady=(10, 4))
 
     face = Face(window, pet)
     face.canvas.pack()
