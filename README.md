@@ -23,7 +23,7 @@ Debian and Ubuntu it is a package of its own, `python3-tk`.
   ten minutes of it. After a week it is starving, not dead.
 - Playing makes it hungry. Playing with an empty stomach kills it.
 - It says the words you taught it, when you talk to it.
-- Cats, dogs and rabbits have ears of their own, in English and in Portuguese.
+- Cats, dogs and rabbits have ears of their own. A *gato* gets the ears of a cat.
 
 It is saved in `pet.json`, next to the program. **New pet…** keeps the old one in
 `pet.previous.json`, and the naming screen can bring it back.
